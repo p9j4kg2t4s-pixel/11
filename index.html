@@ -1,0 +1,1524 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Stok Sayım</title>
+<script src="/socket.io/socket.io.js"></script>
+<script src="/libs/zxing.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+  --blue:#2563eb;--blue-d:#1d4ed8;--blue-l:#eff6ff;--blue-xl:#dbeafe;
+  --green:#16a34a;--green-d:#15803d;--green-l:#f0fdf4;
+  --red:#dc2626;--red-l:#fef2f2;
+  --orange:#d97706;--orange-l:#fffbeb;
+  --purple:#7c3aed;--purple-l:#f5f3ff;
+  --teal:#0d9488;--teal-l:#f0fdfa;
+  --gray-50:#f8fafc;--gray-100:#f1f5f9;--gray-200:#e2e8f0;--gray-300:#cbd5e1;
+  --gray-400:#94a3b8;--gray-500:#64748b;--gray-600:#475569;
+  --gray-700:#334155;--gray-800:#1e293b;--gray-900:#0f172a;
+  --white:#fff;
+  --r:14px;--rsm:10px;--rxs:7px;
+  --sh:0 1px 3px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.05);
+  --shmd:0 4px 12px rgba(0,0,0,.1);--shlg:0 8px 30px rgba(0,0,0,.15);
+}
+html,body{height:100%;overflow:hidden;background:var(--gray-100)}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:15px;color:var(--gray-900)}
+
+/* ── Views ─────────────────────────────────────────────────── */
+.view{position:absolute;inset:0;display:flex;flex-direction:column;
+  background:var(--gray-100);transition:transform .28s cubic-bezier(.4,0,.2,1),opacity .28s;overflow:hidden}
+.view.hidden    {transform:translateX(100%);opacity:0;pointer-events:none}
+.view.slide-out {transform:translateX(-28%);opacity:0;pointer-events:none}
+
+/* ── Header ────────────────────────────────────────────────── */
+.hdr{background:var(--blue);color:#fff;height:54px;min-height:54px;flex-shrink:0;
+  display:flex;align-items:center;gap:8px;padding:0 12px;box-shadow:var(--shmd);z-index:10}
+.hdr-back{background:rgba(255,255,255,.15);border:none;color:#fff;border-radius:8px;
+  padding:6px 10px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;flex-shrink:0}
+.hdr-back:hover{background:rgba(255,255,255,.25)}
+.hdr-title{font-size:16px;font-weight:700;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hdr-title.edit{cursor:pointer;border-bottom:1px dashed rgba(255,255,255,.5)}
+.hdr-title input{background:transparent;border:none;border-bottom:2px solid #fff;color:#fff;
+  font-size:16px;font-weight:700;outline:none;width:100%}
+.hdr-badge{background:rgba(255,255,255,.15);border-radius:20px;padding:3px 10px;
+  font-size:12px;font-weight:600;display:flex;align-items:center;gap:5px;white-space:nowrap;flex-shrink:0}
+.bdot{width:7px;height:7px;background:#4ade80;border-radius:50%;animation:bpulse 2s infinite}
+@keyframes bpulse{0%,100%{opacity:1}50%{opacity:.3}}
+.hdr-btn{background:rgba(255,255,255,.15);border:none;color:#fff;border-radius:8px;
+  padding:6px 10px;font-size:13px;font-weight:600;cursor:pointer;
+  display:flex;align-items:center;gap:4px;white-space:nowrap;flex-shrink:0;position:relative}
+.hdr-btn:hover{background:rgba(255,255,255,.3)}
+.notif-dot{position:absolute;top:3px;right:3px;width:8px;height:8px;
+  background:#f87171;border-radius:50%;border:1.5px solid var(--blue)}
+
+/* ── Scroll content ───────────────────────────────────────── */
+.sc{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px}
+
+/* ── Login ─────────────────────────────────────────────────── */
+#v-login{background:linear-gradient(135deg,#1e3a8a 0%,#2563eb 55%,#0ea5e9 100%)}
+#v-login .sc{display:flex;align-items:center;justify-content:center}
+.login-card{background:#fff;border-radius:20px;padding:36px 28px;
+  width:100%;max-width:340px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.login-logo{text-align:center;margin-bottom:28px}
+.login-logo .ico{font-size:52px;display:block;line-height:1}
+.login-logo h1{font-size:22px;font-weight:800;margin-top:8px}
+.login-logo p{font-size:13px;color:var(--gray-500);margin-top:4px}
+.fg{margin-bottom:14px}
+.fg label{display:block;font-size:12px;font-weight:700;color:var(--gray-600);
+  margin-bottom:5px;text-transform:uppercase;letter-spacing:.5px}
+.fg input{width:100%;padding:11px 14px;border:1.5px solid var(--gray-200);
+  border-radius:var(--rsm);font-size:15px;outline:none;background:var(--gray-50);
+  transition:border-color .2s,box-shadow .2s}
+.fg input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(37,99,235,.12);background:#fff}
+.btn-pri{width:100%;padding:13px;background:var(--blue);color:#fff;border:none;
+  border-radius:var(--rsm);font-size:15px;font-weight:700;cursor:pointer;
+  transition:background .2s,transform .1s;margin-top:4px}
+.btn-pri:hover{background:var(--blue-d)}.btn-pri:active{transform:scale(.98)}
+.login-err{background:var(--red-l);color:var(--red);border-radius:8px;
+  padding:10px 12px;font-size:13px;margin-top:10px;display:none;text-align:center}
+
+/* ── Home ──────────────────────────────────────────────────── */
+.greet-card{background:linear-gradient(135deg,var(--blue) 0%,#0ea5e9 100%);
+  border-radius:var(--r);padding:16px 18px;color:#fff;margin-bottom:14px;
+  display:flex;align-items:center;gap:12px;box-shadow:var(--shmd)}
+.greet-ico{font-size:34px;flex-shrink:0}
+.greet-text h2{font-size:17px;font-weight:800}
+.greet-text p{font-size:12px;opacity:.85;margin-top:3px}
+
+/* Notifications panel */
+.notif-panel{background:#fff;border-radius:var(--r);margin-bottom:14px;
+  box-shadow:var(--sh);overflow:hidden;display:none}
+.notif-panel.has-notes{display:block}
+.notif-header{padding:10px 14px;background:var(--purple-l);
+  display:flex;align-items:center;gap:8px;border-bottom:1px solid #e9d5ff}
+.notif-header span{font-size:13px;font-weight:700;color:var(--purple);flex:1}
+.notif-header .btn-see-all{font-size:12px;color:var(--purple);background:none;border:none;cursor:pointer;font-weight:600}
+.notif-item{padding:10px 14px;border-bottom:1px solid var(--gray-100);
+  display:flex;align-items:flex-start;gap:10px}
+.notif-item:last-child{border-bottom:none}
+.notif-ico{font-size:18px;flex-shrink:0;margin-top:1px}
+.notif-body{flex:1;min-width:0}
+.notif-type{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px}
+.notif-type.note{color:var(--blue)}
+.notif-type.task{color:var(--orange)}
+.notif-content{font-size:13px;color:var(--gray-800);line-height:1.4}
+.notif-meta{font-size:11px;color:var(--gray-400);margin-top:4px}
+.notif-actions{display:flex;gap:6px;margin-top:6px}
+.btn-notif-action{padding:4px 10px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;border:1.5px solid}
+.btn-notif-read{color:var(--blue);border-color:var(--blue-xl);background:var(--blue-l)}
+.btn-notif-archive{color:var(--gray-500);border-color:var(--gray-200);background:var(--gray-50)}
+
+.btn-new-sess{width:100%;padding:15px 18px;background:#fff;border:2px dashed var(--blue);
+  border-radius:var(--r);font-size:15px;font-weight:700;color:var(--blue);
+  cursor:pointer;transition:all .2s;display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:14px}
+.btn-new-sess:hover{background:var(--blue-l);border-style:solid}
+
+.sec-label{font-size:11px;font-weight:700;color:var(--gray-500);text-transform:uppercase;
+  letter-spacing:.6px;margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.sec-label::after{content:'';flex:1;height:1px;background:var(--gray-200)}
+
+.sess-card{background:#fff;border-radius:var(--r);padding:13px 14px;box-shadow:var(--sh);
+  margin-bottom:10px;display:flex;align-items:center;gap:10px;cursor:pointer;
+  transition:box-shadow .2s,transform .1s;border-left:4px solid var(--blue)}
+.sess-card:hover{box-shadow:var(--shmd);transform:translateY(-1px)}
+.sess-card-ico{font-size:26px;flex-shrink:0}
+.sess-card-info{flex:1;min-width:0}
+.sess-card-name{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sess-card-meta{font-size:12px;color:var(--gray-500);margin-top:3px}
+.sess-card-chips{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.chip{border-radius:6px;padding:2px 8px;font-size:11px;font-weight:700}
+.chip-blue{background:var(--blue-l);color:var(--blue)}
+.chip-green{background:var(--green-l);color:var(--green)}
+.chip-orange{background:var(--orange-l);color:var(--orange)}
+.chip-purple{background:var(--purple-l);color:var(--purple)}
+.sess-card-acts{display:flex;flex-direction:column;gap:6px;flex-shrink:0}
+.btn-open-sess{background:var(--blue);color:#fff;border:none;border-radius:8px;
+  padding:7px 14px;font-size:13px;font-weight:700;cursor:pointer}
+.btn-del-sess{background:none;border:1px solid var(--gray-200);color:var(--gray-400);
+  border-radius:8px;padding:5px;font-size:14px;cursor:pointer;text-align:center}
+.btn-del-sess:hover{border-color:var(--red);color:var(--red)}
+.no-sess{text-align:center;padding:30px 20px;color:var(--gray-400);background:#fff;
+  border-radius:var(--r);border:1.5px dashed var(--gray-200)}
+.no-sess .ico{font-size:38px;display:block;margin-bottom:8px}
+.no-sess p{font-size:13px}
+
+.btn-to-stock{width:100%;padding:12px 16px;margin-top:6px;background:#fff;
+  border:1.5px solid var(--gray-200);border-radius:var(--r);font-size:14px;font-weight:700;
+  color:var(--gray-700);cursor:pointer;transition:all .2s;display:flex;align-items:center;gap:10px;box-shadow:var(--sh)}
+.btn-to-stock:hover{border-color:var(--green);color:var(--green)}
+.stock-badge{background:var(--green-l);color:var(--green);border-radius:20px;
+  padding:2px 10px;font-size:12px;font-weight:700;margin-left:auto}
+
+/* ── Session view ─────────────────────────────────────────── */
+.sess-toolbar{background:#fff;border-bottom:1px solid var(--gray-200);
+  padding:9px 12px;display:flex;align-items:center;gap:8px;flex-shrink:0}
+.sess-toolbar input{flex:1;border:1.5px solid var(--gray-200);border-radius:8px;
+  padding:8px 12px;font-size:14px;outline:none;background:var(--gray-50);transition:border-color .2s}
+.sess-toolbar input:focus{border-color:var(--blue)}
+.btn-clr-srch{background:none;border:none;font-size:17px;color:var(--gray-400);cursor:pointer;padding:4px;display:none}
+
+.sess-presence{background:var(--blue-l);border-bottom:1px solid var(--blue-xl);
+  padding:6px 14px;display:flex;align-items:center;gap:6px;font-size:12px;
+  flex-shrink:0;min-height:32px;flex-wrap:wrap}
+.presence-label{color:var(--blue);font-weight:700;white-space:nowrap}
+.presence-user{background:var(--blue);color:#fff;border-radius:20px;
+  padding:2px 10px;font-size:11px;font-weight:600;white-space:nowrap}
+.presence-user.left{background:var(--gray-400)}
+
+.sess-stats{background:#fff;border-bottom:1px solid var(--gray-200);
+  padding:7px 12px;display:flex;gap:6px;flex-shrink:0;overflow-x:auto}
+.ss{background:var(--gray-50);border-radius:8px;padding:5px 10px;
+  display:flex;flex-direction:column;align-items:center;flex-shrink:0}
+.ss .n{font-size:17px;font-weight:800;color:var(--gray-900)}
+.ss .l{font-size:10px;color:var(--gray-500);font-weight:600;text-transform:uppercase;letter-spacing:.3px}
+
+.sess-items{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:8px 10px}
+
+.si{background:#fff;border-radius:var(--rsm);padding:10px 12px;margin-bottom:8px;
+  display:flex;align-items:center;gap:10px;box-shadow:var(--sh);
+  border-left:3px solid transparent;transition:border-color .25s,background .25s;
+  animation:fadeUp .15s ease}
+.si.hl{border-left-color:var(--orange);background:var(--orange-l)}
+@keyframes fadeUp{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.si-left{flex:1;min-width:0}
+.si-bc{font-size:11px;color:var(--gray-400);font-family:monospace;letter-spacing:.3px}
+.si-name{font-size:14px;font-weight:600;color:var(--gray-900);margin-top:2px;cursor:pointer}
+.si-name.empty{color:var(--gray-400);font-style:italic;font-weight:400}
+.si-name-inp{font-size:14px;font-weight:600;width:100%;margin-top:2px;
+  border:1.5px solid var(--blue);border-radius:6px;padding:3px 8px;outline:none}
+.si-meta{font-size:11px;color:var(--gray-400);margin-top:2px;display:flex;align-items:center;gap:5px}
+.si-meta .by{font-weight:600;color:var(--gray-500)}
+.si-right{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.si-qty{font-size:22px;font-weight:800;color:var(--gray-900);min-width:34px;
+  text-align:center;cursor:pointer}
+.si-qty-inp{font-size:20px;font-weight:800;width:62px;text-align:center;
+  border:1.5px solid var(--blue);border-radius:6px;padding:2px;outline:none}
+.si-qty-lbl{font-size:10px;color:var(--gray-400);text-transform:uppercase;text-align:center}
+.btn-idel{background:none;border:none;font-size:18px;color:var(--gray-300);
+  cursor:pointer;padding:4px;transition:color .2s}
+.btn-idel:hover{color:var(--red)}
+.sess-empty{text-align:center;padding:36px 20px;color:var(--gray-400)}
+.sess-empty .ico{font-size:42px;display:block;margin-bottom:8px}
+
+.sess-bottom{background:#fff;border-top:1px solid var(--gray-200);
+  padding:10px 12px;display:flex;gap:8px;flex-shrink:0;
+  padding-bottom:max(10px,env(safe-area-inset-bottom))}
+.btn-manual{padding:11px 12px;background:#fff;border:1.5px solid var(--gray-300);
+  border-radius:var(--rsm);font-size:13px;font-weight:600;color:var(--gray-700);
+  cursor:pointer;display:flex;align-items:center;gap:6px;white-space:nowrap;
+  transition:all .2s;flex-shrink:0}
+.btn-manual:hover{border-color:var(--blue);color:var(--blue)}
+.btn-scan{flex:1;padding:11px;background:var(--blue);color:#fff;border:none;
+  border-radius:var(--rsm);font-size:15px;font-weight:700;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;gap:8px}
+.btn-scan:hover{background:var(--blue-d)}
+.btn-send{padding:11px 12px;background:var(--green);color:#fff;border:none;
+  border-radius:var(--rsm);font-size:13px;font-weight:700;cursor:pointer;
+  display:flex;align-items:center;gap:6px;white-space:nowrap;flex-shrink:0}
+.btn-send:hover{background:var(--green-d)}
+.btn-send:disabled{background:var(--gray-300);cursor:not-allowed}
+
+/* ── Stock view ────────────────────────────────────────────── */
+.stock-tb{background:#fff;padding:9px 12px;border-bottom:1px solid var(--gray-200);
+  display:flex;gap:8px;flex-shrink:0}
+.stock-tb input{flex:1;padding:8px 12px;border:1.5px solid var(--gray-200);
+  border-radius:8px;font-size:14px;outline:none;background:var(--gray-50);transition:border-color .2s}
+.stock-tb input:focus{border-color:var(--blue)}
+.sort-btn{padding:8px 10px;background:var(--gray-50);border:1.5px solid var(--gray-200);
+  border-radius:8px;font-size:12px;font-weight:700;color:var(--gray-600);
+  cursor:pointer;white-space:nowrap;flex-shrink:0}
+.sort-btn:hover{border-color:var(--blue);color:var(--blue)}
+.stock-stats{background:#fff;border-bottom:1px solid var(--gray-200);
+  padding:7px 14px;display:flex;gap:8px;flex-shrink:0}
+.st-stat{flex:1;text-align:center;background:var(--gray-50);border-radius:8px;padding:7px}
+.st-stat .n{font-size:20px;font-weight:800;color:var(--blue)}
+.st-stat .l{font-size:10px;color:var(--gray-500);font-weight:600;text-transform:uppercase}
+.stock-list{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:8px 10px}
+.sti{background:#fff;border-radius:var(--rsm);padding:10px 12px;margin-bottom:8px;
+  box-shadow:var(--sh);display:flex;align-items:center;gap:10px}
+.sti-left{flex:1;min-width:0}
+.sti-bc{font-size:11px;color:var(--gray-400);font-family:monospace}
+.sti-name{font-size:14px;font-weight:600;margin-top:2px;cursor:pointer}
+.sti-name.empty{color:var(--gray-400);font-style:italic;font-weight:400}
+.sti-name-inp{font-size:14px;font-weight:600;width:100%;margin-top:2px;
+  border:1.5px solid var(--blue);border-radius:6px;padding:3px 8px;outline:none}
+.sti-meta{font-size:11px;color:var(--gray-400);margin-top:2px}
+.sti-right{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.sti-cnt{font-size:22px;font-weight:800;color:var(--gray-900);min-width:34px;
+  text-align:center;cursor:pointer}
+.sti-cnt-inp{font-size:20px;font-weight:800;width:62px;text-align:center;
+  border:1.5px solid var(--blue);border-radius:6px;padding:2px;outline:none}
+.sti-cnt-lbl{font-size:10px;color:var(--gray-400);text-transform:uppercase;text-align:center}
+.btn-sdel{background:none;border:none;font-size:18px;color:var(--gray-300);
+  cursor:pointer;padding:4px;transition:color .2s}
+.btn-sdel:hover{color:var(--red)}
+.stock-empty{text-align:center;padding:36px 20px;color:var(--gray-400)}
+.stock-bottom{background:#fff;border-top:1px solid var(--gray-200);
+  padding:10px 12px;display:flex;gap:8px;flex-shrink:0;
+  padding-bottom:max(10px,env(safe-area-inset-bottom))}
+.btn-clr{padding:11px 14px;background:#fff;border:1.5px solid var(--red);
+  color:var(--red);border-radius:var(--rsm);font-size:14px;font-weight:600;cursor:pointer}
+.btn-clr:hover{background:var(--red);color:#fff}
+.btn-exp{flex:1;padding:11px;background:var(--green);color:#fff;border:none;
+  border-radius:var(--rsm);font-size:14px;font-weight:700;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;gap:6px}
+.btn-exp:hover{background:var(--green-d)}
+
+/* ── Camera modal ─────────────────────────────────────────── */
+/* ── Camera modal — true fullscreen ───────────────────────── */
+#modal-cam{position:fixed;inset:0;z-index:200;background:#000;
+  transform:translateY(100%);transition:transform .3s cubic-bezier(.4,0,.2,1);
+  display:flex;flex-direction:column}
+#modal-cam.open{transform:translateY(0)}
+
+/* Top bar */
+.cam-bar{
+  position:absolute;top:0;left:0;right:0;z-index:5;
+  background:linear-gradient(to bottom,rgba(0,0,0,.7) 0%,transparent 100%);
+  padding:max(14px,env(safe-area-inset-top)) 14px 20px;
+  display:flex;align-items:flex-start;gap:8px;pointer-events:auto;
+}
+.cam-title{color:#fff;font-size:14px;font-weight:700;flex:1;margin-top:2px}
+.cam-sub{color:rgba(255,255,255,.65);font-size:11px;display:block;margin-top:3px}
+.btn-cam-setting,.btn-cam-close{
+  background:rgba(0,0,0,.4);border:none;color:#fff;
+  border-radius:10px;padding:8px 12px;font-size:13px;font-weight:700;cursor:pointer;
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);flex-shrink:0;
+}
+
+/* html5-qrcode container */
+.cam-feed{position:absolute;inset:0;background:#000}
+#cam-video{
+  position:absolute;inset:0;
+  width:100%!important;height:100%!important;
+  object-fit:cover;display:block;
+}
+/* Our custom overlay sits above video */
+.cam-overlay{
+  position:absolute;inset:0;pointer-events:none;z-index:2;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+}
+/* Dark vignette around scan zone */
+.cam-vignette{
+  position:absolute;inset:0;
+  background:radial-gradient(ellipse 70% 50% at 50% 50%,
+    transparent 30%, rgba(0,0,0,.55) 100%);
+}
+/* Scan frame — sized by JS */
+.cam-frame-box{
+  position:relative;z-index:3;
+}
+.cf-corner{position:absolute;width:32px;height:32px;border-color:rgba(255,255,255,.95);border-style:solid}
+.cf-corner.tl{top:-1px;left:-1px;border-width:3px 0 0 3px;border-radius:3px 0 0 0}
+.cf-corner.tr{top:-1px;right:-1px;border-width:3px 3px 0 0;border-radius:0 3px 0 0}
+.cf-corner.bl{bottom:-1px;left:-1px;border-width:0 0 3px 3px;border-radius:0 0 0 3px}
+.cf-corner.br{bottom:-1px;right:-1px;border-width:0 3px 3px 0;border-radius:0 0 3px 0}
+.scan-line{
+  position:absolute;top:0;left:0;right:0;height:3px;
+  background:linear-gradient(90deg,transparent 0%,rgba(59,130,246,.9) 50%,transparent 100%);
+  box-shadow:0 0 8px rgba(59,130,246,.6);
+  animation:scanAnim 1.8s ease-in-out infinite;
+}
+@keyframes scanAnim{
+  0%  {top:0;opacity:0}
+  8%  {opacity:1}
+  92% {opacity:1}
+  100%{top:100%;opacity:0}
+}
+/* Bottom hint pill */
+.cam-hint-pill{
+  position:absolute;bottom:max(24px,env(safe-area-inset-bottom));
+  left:50%;transform:translateX(-50%);z-index:4;
+  background:rgba(0,0,0,.5);color:rgba(255,255,255,.8);
+  font-size:12px;padding:7px 18px;border-radius:24px;white-space:nowrap;
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+}
+/* Loading placeholder */
+.cam-ph{
+  position:absolute;inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  color:rgba(255,255,255,.75);gap:14px;z-index:6;background:#000;
+}
+.cam-ph .ico{font-size:54px}
+.cam-ph p{font-size:13px;text-align:center;padding:0 30px;line-height:1.55;
+  color:rgba(255,255,255,.7)}
+
+/* Camera selector */
+.cam-selector{
+  position:absolute;inset:0;background:rgba(0,0,0,.88);
+  display:none;flex-direction:column;align-items:center;
+  justify-content:center;gap:12px;padding:28px;z-index:10;
+}
+.cam-selector.open{display:flex}
+.cam-selector h3{color:#fff;font-size:17px;font-weight:700;margin-bottom:2px}
+.cam-opt{
+  width:100%;max-width:320px;padding:15px 18px;
+  background:rgba(255,255,255,.1);border:1.5px solid rgba(255,255,255,.2);
+  border-radius:14px;color:#fff;font-size:15px;font-weight:600;
+  cursor:pointer;text-align:left;
+}
+.cam-opt:active{background:rgba(255,255,255,.22)}
+.cam-opt.selected{background:rgba(37,99,235,.5);border-color:#60a5fa}
+.cam-opt-label{font-size:12px;opacity:.55;margin-top:4px;font-weight:400}
+.btn-cam-cancel{color:rgba(255,255,255,.45);background:none;border:none;
+  font-size:14px;cursor:pointer;margin-top:4px;padding:10px}
+
+/* ── Qty sheet ─────────────────────────────────────────────── */
+#qty-sheet{position:absolute;bottom:0;left:0;right:0;background:#fff;
+  border-radius:20px 20px 0 0;box-shadow:0 -8px 40px rgba(0,0,0,.4);
+  transform:translateY(100%);transition:transform .3s cubic-bezier(.4,0,.2,1);z-index:10;
+  padding-bottom:max(0px,env(safe-area-inset-bottom))}
+#qty-sheet.open{transform:translateY(0)}
+.qty-handle{width:36px;height:4px;background:var(--gray-300);border-radius:2px;margin:10px auto 0}
+.qty-hdr{padding:10px 14px 0;display:flex;gap:10px}
+.qty-bc-box{flex:1;background:var(--gray-50);border-radius:var(--rsm);padding:9px 12px}
+.qty-bc-lbl{font-size:10px;font-weight:700;color:var(--gray-500);text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px}
+.qty-bc-val{font-size:16px;font-weight:800;font-family:monospace;color:var(--gray-900)}
+.qty-notice{font-size:12px;font-weight:600;padding:4px 8px;border-radius:6px;margin-top:5px;display:none}
+.qty-notice.exists{display:block;background:var(--orange-l);color:var(--orange)}
+.qty-notice.new{display:block;background:var(--green-l);color:var(--green)}
+.qty-name-row{padding:7px 14px}
+.qty-name-row input{width:100%;padding:9px 12px;border:1.5px solid var(--gray-200);border-radius:8px;
+  font-size:14px;outline:none;background:var(--gray-50);transition:border-color .2s}
+.qty-name-row input:focus{border-color:var(--blue);background:#fff}
+.qty-disp-wrap{padding:6px 14px 0;text-align:center}
+.qty-disp{font-size:50px;font-weight:900;color:var(--blue);background:var(--blue-l);
+  border-radius:12px;padding:8px 0;letter-spacing:2px;transition:transform .05s;user-select:none}
+.qty-disp.flash{transform:scale(1.05)}
+.numpad{padding:8px 12px 4px;display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.np{height:62px;font-size:25px;font-weight:700;background:var(--gray-50);
+  border:1.5px solid var(--gray-200);border-radius:12px;cursor:pointer;color:var(--gray-800);
+  display:flex;align-items:center;justify-content:center;
+  transition:background .1s,transform .1s;user-select:none;-webkit-tap-highlight-color:transparent}
+.np:active{background:var(--gray-200);transform:scale(.92)}
+.np-back{background:var(--orange-l);color:var(--orange);border-color:#fed7aa;font-size:20px}
+.np-ok{background:var(--green);color:#fff;border-color:var(--green);font-size:17px;font-weight:800}
+.np-ok:active{background:var(--green-d)}
+
+/* ── Modals ────────────────────────────────────────────────── */
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:300;
+  display:flex;align-items:center;justify-content:center;padding:16px;
+  opacity:0;pointer-events:none;transition:opacity .2s}
+.ov.open{opacity:1;pointer-events:auto}
+.mc{background:#fff;border-radius:var(--r);padding:20px;width:100%;max-width:380px;
+  max-height:85vh;overflow-y:auto;box-shadow:var(--shlg);transform:scale(.95);transition:transform .2s}
+.ov.open .mc{transform:scale(1)}
+.mt{font-size:18px;font-weight:800;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between}
+.mclose{background:none;border:none;font-size:22px;cursor:pointer;color:var(--gray-400)}
+.mclose:hover{color:var(--gray-900)}
+.mactions{display:flex;gap:8px;margin-top:14px}
+.btn-cancel{flex:1;padding:11px;background:var(--gray-100);color:var(--gray-700);
+  border:none;border-radius:var(--rsm);font-size:14px;font-weight:600;cursor:pointer}
+.btn-ok{flex:1;padding:11px;background:var(--blue);color:#fff;border:none;
+  border-radius:var(--rsm);font-size:14px;font-weight:700;cursor:pointer}
+.btn-ok.green{background:var(--green)}.btn-ok.red{background:var(--red)}
+.divider{height:1px;background:var(--gray-200);margin:12px 0}
+.msub{font-size:13px;font-weight:700;color:var(--gray-700);margin-bottom:10px}
+
+/* Users */
+.user-list{display:flex;flex-direction:column;gap:6px;margin-bottom:4px}
+.user-row{display:flex;align-items:center;gap:8px;padding:9px 10px;background:var(--gray-50);border-radius:8px}
+.user-row-name{flex:1;font-size:14px;font-weight:600}
+.user-row-tag{font-size:11px;background:var(--gray-200);color:var(--gray-600);padding:2px 8px;border-radius:10px}
+.btn-du{background:none;border:none;color:var(--gray-400);font-size:16px;cursor:pointer}
+.btn-du:hover{color:var(--red)}
+
+/* Notes modal */
+.note-item{padding:10px 12px;background:var(--gray-50);border-radius:var(--rsm);
+  margin-bottom:8px;border-left:3px solid var(--blue)}
+.note-item.task{border-left-color:var(--orange)}
+.note-item.archived{opacity:.5}
+.note-meta{font-size:11px;color:var(--gray-400);display:flex;gap:6px;margin-bottom:5px}
+.note-content{font-size:14px;color:var(--gray-800);line-height:1.4}
+.note-acts{display:flex;gap:6px;margin-top:6px}
+.btn-nact{padding:4px 10px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;border:1.5px solid}
+.btn-nread{color:var(--blue);border-color:var(--blue-xl);background:var(--blue-l)}
+.btn-narc{color:var(--gray-500);border-color:var(--gray-200);background:var(--gray-50)}
+.btn-ndel{color:var(--red);border-color:var(--red-l);background:var(--red-l)}
+.note-send-form{background:var(--gray-50);border-radius:var(--rsm);padding:12px;margin-top:2px}
+.note-send-form .fg{margin-bottom:10px}
+.note-send-form select{width:100%;padding:9px 12px;border:1.5px solid var(--gray-200);
+  border-radius:8px;font-size:14px;outline:none;background:#fff}
+.note-send-form textarea{width:100%;padding:9px 12px;border:1.5px solid var(--gray-200);
+  border-radius:8px;font-size:14px;outline:none;resize:vertical;min-height:70px;background:#fff;
+  transition:border-color .2s}
+.note-send-form textarea:focus{border-color:var(--blue)}
+.note-type-row{display:flex;gap:8px;margin-bottom:10px}
+.note-type-btn{flex:1;padding:8px;background:#fff;border:1.5px solid var(--gray-200);
+  border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;text-align:center;transition:all .2s}
+.note-type-btn.active.note{background:var(--blue-l);border-color:var(--blue);color:var(--blue)}
+.note-type-btn.active.task{background:var(--orange-l);border-color:var(--orange);color:var(--orange)}
+.tab-bar{display:flex;border-bottom:1px solid var(--gray-200);margin-bottom:12px}
+.tab-btn{flex:1;padding:9px;background:none;border:none;border-bottom:2px solid transparent;
+  font-size:13px;font-weight:600;color:var(--gray-500);cursor:pointer}
+.tab-btn.active{color:var(--blue);border-bottom-color:var(--blue)}
+.tab-pane{display:none}.tab-pane.active{display:block}
+
+/* Admin panel */
+.admin-card{background:#fff;border-radius:var(--r);padding:14px;box-shadow:var(--sh);
+  margin-bottom:10px;cursor:pointer;display:flex;align-items:center;gap:12px;
+  transition:box-shadow .2s}
+.admin-card:hover{box-shadow:var(--shmd)}
+.admin-card-ico{font-size:30px;flex-shrink:0}
+.admin-card-text h3{font-size:15px;font-weight:700}
+.admin-card-text p{font-size:12px;color:var(--gray-500);margin-top:3px}
+.admin-card-arr{color:var(--gray-400);font-size:18px;margin-left:auto}
+
+/* Log view */
+.log-item{padding:8px 12px;border-bottom:1px solid var(--gray-100);
+  display:flex;align-items:flex-start;gap:10px}
+.log-item:last-child{border-bottom:none}
+.log-user{font-size:12px;font-weight:700;color:var(--blue);min-width:56px;margin-top:1px}
+.log-body{flex:1;min-width:0}
+.log-action{font-size:13px;color:var(--gray-800);font-weight:600}
+.log-detail{font-size:12px;color:var(--gray-500);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.log-time{font-size:11px;color:var(--gray-400);white-space:nowrap;flex-shrink:0;margin-top:1px}
+.log-filter{display:flex;gap:6px;margin-bottom:10px}
+.log-filter input{flex:1;padding:8px 12px;border:1.5px solid var(--gray-200);
+  border-radius:8px;font-size:13px;outline:none;background:var(--gray-50)}
+.log-empty{text-align:center;padding:24px;color:var(--gray-400);font-size:13px}
+
+/* ── Toast ─────────────────────────────────────────────────── */
+#toasts{position:fixed;top:62px;right:10px;z-index:500;display:flex;flex-direction:column;gap:6px;max-width:290px}
+.toast{padding:10px 14px;border-radius:10px;font-size:13px;font-weight:600;
+  box-shadow:var(--shlg);animation:tIn .22s ease;cursor:pointer;display:flex;align-items:center;gap:8px}
+@keyframes tIn{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}
+.toast.success{background:#15803d;color:#fff}
+.toast.error{background:var(--red);color:#fff}
+.toast.info{background:var(--gray-700);color:#fff}
+.toast.warning{background:var(--orange);color:#fff}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════ LOGIN ════════════════════════════════ -->
+<div id="v-login" class="view">
+  <div class="sc">
+    <div class="login-card">
+      <div class="login-logo"><span class="ico">📦</span><h1>Stok Sayım</h1><p>Yerel Ağ · Çoklu Kullanıcı</p></div>
+      <div class="fg"><label>Kullanıcı Adı</label><input id="inp-u" type="text" placeholder="admin" autocapitalize="none" autocomplete="username"></div>
+      <div class="fg"><label>Şifre</label><input id="inp-p" type="password" placeholder="••••••" autocomplete="current-password"></div>
+      <button class="btn-pri" onclick="doLogin()">Giriş Yap</button>
+      <div id="lerr" class="login-err"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════ HOME ═════════════════════════════════ -->
+<div id="v-home" class="view hidden">
+  <div class="hdr">
+    <span style="font-size:22px">📦</span>
+    <span class="hdr-title">Stok Sayım</span>
+    <div class="hdr-badge"><span class="bdot"></span><span id="oc">0</span></div>
+    <button class="hdr-btn" id="btn-notif" onclick="openNotesModal()" style="display:none">
+      📩<span class="notif-dot hidden" id="notif-dot"></span>
+    </button>
+    <button class="hdr-btn" id="btn-admin" onclick="openAdminPanel()" style="display:none">🛠</button>
+    <button class="hdr-btn" onclick="doLogout()">Çıkış</button>
+  </div>
+  <div class="sc">
+    <div class="greet-card"><span class="greet-ico">👋</span>
+      <div class="greet-text"><h2 id="greet-name">Merhaba!</h2><p>Yeni liste oluştur veya mevcut listeye devam et</p></div>
+    </div>
+    <!-- Notifications panel -->
+    <div class="notif-panel" id="notif-panel">
+      <div class="notif-header">
+        <span id="notif-panel-title">📩 Bildirimler</span>
+        <button class="btn-see-all" onclick="openNotesModal()">Tümünü Gör →</button>
+      </div>
+      <div id="notif-preview"></div>
+    </div>
+    <button class="btn-new-sess" onclick="showNewSessModal()">＋ Yeni Sayım Listesi Oluştur</button>
+    <div class="sec-label">Aktif Listeler</div>
+    <div id="sessions-list"></div>
+    <button class="btn-to-stock" onclick="showView('v-stock')">
+      📦 Stok Görüntüle
+      <span class="stock-badge" id="home-stk-badge">0 ürün</span>
+    </button>
+  </div>
+</div>
+
+<!-- ═══════════════════ SESSION ══════════════════════════════ -->
+<div id="v-session" class="view hidden">
+  <div class="hdr">
+    <button class="hdr-back" onclick="goHome()">← Listeler</button>
+    <span class="hdr-title edit" id="sess-title" onclick="startRename()">—</span>
+    <button class="hdr-btn" onclick="exportSessExcel()" title="Excel">📥</button>
+  </div>
+  <div class="sess-toolbar">
+    <input id="sess-srch" type="text" placeholder="🔍  Barkod veya ürün adı…" oninput="onSessSearch()" autocomplete="off">
+    <button class="btn-clr-srch" id="clr-srch" onclick="clearSessSearch()">✕</button>
+  </div>
+  <div class="sess-presence" id="sess-presence">
+    <span class="presence-label">👁 Bu listede:</span>
+    <span id="presence-users"></span>
+  </div>
+  <div class="sess-stats">
+    <div class="ss"><div class="n" id="ss-items">0</div><div class="l">Ürün</div></div>
+    <div class="ss"><div class="n" id="ss-total">0</div><div class="l">Adet</div></div>
+    <div class="ss"><div class="n" id="ss-users">—</div><div class="l">Kişi</div></div>
+  </div>
+  <div class="sess-items" id="sess-items"></div>
+  <div class="sess-bottom">
+    <button class="btn-manual" onclick="showManualModal()">⌨️</button>
+    <button class="btn-scan" onclick="openCamera()">📷 Barkod Tara</button>
+    <button class="btn-send" id="btn-send" onclick="sendToStock()">📤 Stoğa</button>
+  </div>
+</div>
+
+<!-- ═══════════════════ STOCK ════════════════════════════════ -->
+<div id="v-stock" class="view hidden">
+  <div class="hdr">
+    <button class="hdr-back" onclick="showView('v-home','back')">← Geri</button>
+    <span class="hdr-title">📦 Stok</span>
+    <div class="hdr-badge"><span class="bdot"></span><span id="oc2">0</span></div>
+  </div>
+  <div class="stock-tb">
+    <input id="stk-srch" type="text" placeholder="🔍  Barkod veya ürün adı…" oninput="renderStock()" autocomplete="off">
+    <button class="sort-btn" onclick="cycleSort()">⇅ <span id="sort-lbl">Barkod</span></button>
+  </div>
+  <div class="stock-stats">
+    <div class="st-stat"><div class="n" id="st-n">0</div><div class="l">Ürün</div></div>
+    <div class="st-stat"><div class="n" id="st-t">0</div><div class="l">Adet</div></div>
+  </div>
+  <div class="stock-list" id="stk-list"></div>
+  <div class="stock-bottom">
+    <button class="btn-clr" onclick="clearStock()">🗑 Temizle</button>
+    <button class="btn-exp" onclick="exportStockExcel()">📥 Excel İndir</button>
+  </div>
+</div>
+
+<!-- ═══════════════════ CAMERA MODAL ═════════════════════════ -->
+<div id="modal-cam">
+  <!-- html5-qrcode buraya kamerayı ve scan box'ı kendi çizer -->
+  <div class="cam-feed">
+    <video id="cam-video" playsinline autoplay muted></video>
+    <div class="cam-ph" id="cam-ph">
+      <span class="ico">📷</span>
+      <p>Kamera başlatılıyor…<br><small style="font-size:11px;opacity:.6">İzin isterse "İzin Ver" seçin</small></p>
+    </div>
+    <div class="cam-selector" id="cam-selector">
+      <h3>📷 Kamera Seç</h3>
+      <div id="cam-opts"></div>
+      <button class="btn-cam-cancel" onclick="closeCamSelector()">İptal</button>
+    </div>
+  </div>
+  <!-- Floating top bar -->
+  <div class="cam-bar">
+    <div style="flex:1">
+      <div class="cam-title" id="cam-title">Barkod Tara</div>
+      <span class="cam-sub" id="cam-sub">Barkodu çerçeve içine getirin</span>
+    </div>
+    <button class="btn-cam-setting" onclick="openCamSelector()">⚙️ Kamera</button>
+    <button class="btn-cam-close" onclick="closeCamera()">✕</button>
+  </div>
+  <!-- QTY SHEET -->
+  <div id="qty-sheet">
+    <div class="qty-handle"></div>
+    <div class="qty-hdr">
+      <div class="qty-bc-box">
+        <div class="qty-bc-lbl">Okunan Barkod</div>
+        <div class="qty-bc-val" id="qty-bc">—</div>
+        <div class="qty-notice" id="qty-notice"></div>
+      </div>
+    </div>
+    <div class="qty-name-row"><input id="qty-name" type="text" placeholder="Ürün adı (isteğe bağlı)…" autocomplete="off"></div>
+    <div class="qty-disp-wrap"><div class="qty-disp" id="qty-disp">1</div></div>
+    <div class="numpad">
+      <button class="np" onclick="npD('1')">1</button><button class="np" onclick="npD('2')">2</button><button class="np" onclick="npD('3')">3</button>
+      <button class="np" onclick="npD('4')">4</button><button class="np" onclick="npD('5')">5</button><button class="np" onclick="npD('6')">6</button>
+      <button class="np" onclick="npD('7')">7</button><button class="np" onclick="npD('8')">8</button><button class="np" onclick="npD('9')">9</button>
+      <button class="np np-back" onclick="npBack()">⌫</button>
+      <button class="np" onclick="npD('0')">0</button>
+      <button class="np np-ok" onclick="confirmScan()">✓ Ekle</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: New Session -->
+<div class="ov" id="m-new-sess" onclick="closeOv('m-new-sess',event)">
+  <div class="mc">
+    <div class="mt">📋 Yeni Liste <button class="mclose" onclick="closeOv('m-new-sess')">✕</button></div>
+    <div class="fg"><label>Liste Adı</label><input id="new-sess-name" type="text" placeholder="ör: Depo A, Raf 3…" maxlength="60"></div>
+    <div class="mactions"><button class="btn-cancel" onclick="closeOv('m-new-sess')">İptal</button><button class="btn-ok green" onclick="createSession()">Oluştur →</button></div>
+  </div>
+</div>
+
+<!-- MODAL: Manual Add -->
+<div class="ov" id="m-manual" onclick="closeOv('m-manual',event)">
+  <div class="mc">
+    <div class="mt">⌨️ Manuel Ekle <button class="mclose" onclick="closeOv('m-manual')">✕</button></div>
+    <div class="fg"><label>Barkod *</label><input id="mn-bc" type="text" placeholder="Barkod…" inputmode="numeric" autocomplete="off"></div>
+    <div class="fg"><label>Ürün Adı</label><input id="mn-name" type="text" placeholder="İsteğe bağlı…"></div>
+    <div class="fg"><label>Adet</label>
+      <div style="display:flex;border:1.5px solid var(--gray-200);border-radius:8px;overflow:hidden">
+        <button onclick="mnQty(-1)" style="background:var(--gray-50);border:none;padding:10px 16px;font-size:20px;font-weight:700;cursor:pointer">−</button>
+        <input id="mn-qty" type="number" value="1" min="1" style="flex:1;border:none;text-align:center;font-size:16px;font-weight:700;outline:none;padding:10px 0">
+        <button onclick="mnQty(1)"  style="background:var(--gray-50);border:none;padding:10px 16px;font-size:20px;font-weight:700;cursor:pointer">+</button>
+      </div>
+    </div>
+    <div class="mactions"><button class="btn-cancel" onclick="closeOv('m-manual')">İptal</button><button class="btn-ok green" onclick="doManual()">Ekle</button></div>
+  </div>
+</div>
+
+<!-- MODAL: Users -->
+<div class="ov" id="m-users" onclick="closeOv('m-users',event)">
+  <div class="mc">
+    <div class="mt">👥 Kullanıcılar <button class="mclose" onclick="closeOv('m-users')">✕</button></div>
+    <div class="user-list" id="ulist"></div>
+    <div class="divider"></div>
+    <div class="msub">Yeni Kullanıcı Ekle</div>
+    <div class="fg"><label>Kullanıcı Adı</label><input id="nu" type="text" placeholder="kullanici" autocapitalize="none"></div>
+    <div class="fg"><label>Şifre</label><input id="np2" type="password" placeholder="en az 4 karakter"></div>
+    <button class="btn-ok" style="width:100%;padding:11px;margin-top:4px" onclick="addUser()">+ Ekle</button>
+  </div>
+</div>
+
+<!-- MODAL: Notes (User view) -->
+<div class="ov" id="m-notes" onclick="closeOv('m-notes',event)">
+  <div class="mc">
+    <div class="mt">📩 Bildirimlerim <button class="mclose" onclick="closeOv('m-notes')">✕</button></div>
+    <div id="my-notes-list"><div style="text-align:center;padding:20px;color:var(--gray-400)">Yükleniyor…</div></div>
+  </div>
+</div>
+
+<!-- MODAL: Admin Panel -->
+<div class="ov" id="m-admin" onclick="closeOv('m-admin',event)">
+  <div class="mc" style="max-width:420px">
+    <div class="mt">🛠 Yönetim Paneli <button class="mclose" onclick="closeOv('m-admin')">✕</button></div>
+    <div class="admin-card" onclick="openUsersModal()">
+      <span class="admin-card-ico">👥</span>
+      <div class="admin-card-text"><h3>Kullanıcılar</h3><p>Kullanıcı ekle, sil, yönet</p></div>
+      <span class="admin-card-arr">›</span>
+    </div>
+    <div class="admin-card" onclick="openAdminNotes()">
+      <span class="admin-card-ico">📩</span>
+      <div class="admin-card-text"><h3>Not / Görev Gönder</h3><p>Kullanıcılara not veya görev gönder</p></div>
+      <span class="admin-card-arr">›</span>
+    </div>
+    <div class="admin-card" onclick="openLogModal()">
+      <span class="admin-card-ico">📋</span>
+      <div class="admin-card-text"><h3>Hareket Logu</h3><p>Tüm kullanıcı hareketleri</p></div>
+      <span class="admin-card-arr">›</span>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Admin Notes -->
+<div class="ov" id="m-admin-notes" onclick="closeOv('m-admin-notes',event)">
+  <div class="mc" style="max-width:440px">
+    <div class="mt">📩 Notlar &amp; Görevler <button class="mclose" onclick="closeOv('m-admin-notes')">✕</button></div>
+    <div class="tab-bar">
+      <button class="tab-btn active" onclick="switchNoteTab('send')">Gönder</button>
+      <button class="tab-btn" onclick="switchNoteTab('all')">Gönderilmiş</button>
+    </div>
+    <div class="tab-pane active" id="tab-send">
+      <div class="note-send-form">
+        <div class="fg"><label>Alıcı</label>
+          <select id="note-to">
+            <option value="">Kullanıcı seç…</option>
+          </select>
+        </div>
+        <div class="note-type-row">
+          <button class="note-type-btn active note" id="ntype-note" onclick="setNoteType('note')">📝 Not</button>
+          <button class="note-type-btn task" id="ntype-task" onclick="setNoteType('task')">✅ Görev</button>
+        </div>
+        <div class="fg"><label>İçerik</label>
+          <textarea id="note-content" placeholder="Not veya görev içeriğini girin…" rows="3"></textarea>
+        </div>
+        <button class="btn-ok green" style="width:100%;padding:11px" onclick="sendNote()">Gönder 📤</button>
+      </div>
+    </div>
+    <div class="tab-pane" id="tab-all">
+      <div id="all-notes-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Log -->
+<div class="ov" id="m-log" onclick="closeOv('m-log',event)">
+  <div class="mc" style="max-width:460px">
+    <div class="mt">📋 Hareket Logu <button class="mclose" onclick="closeOv('m-log')">✕</button></div>
+    <div class="log-filter">
+      <input id="log-srch" type="text" placeholder="Kullanıcı veya işlem ara…" oninput="filterLog()">
+    </div>
+    <div id="log-list" style="max-height:400px;overflow-y:auto;border:1px solid var(--gray-200);border-radius:var(--rsm)"></div>
+  </div>
+</div>
+
+<div id="toasts"></div>
+
+<script>
+// ════════════════════════════════════════════════════════════
+//  STATE
+// ════════════════════════════════════════════════════════════
+let CU = null;             // current user
+let CV = 'v-login';        // current view
+let sessionsData = [];
+let currentSess  = null;
+let stockData    = [];
+let myNotes      = [];
+let allNotes     = [];
+let allLog       = [];
+let sortMode     = 0;
+const sortLabels = ['Barkod','Ad','Adet↓'];
+
+// Camera state (scanner vars declared in camera block below)
+let pendingBC      = null;
+let qtyVal         = '1';
+let qtyFresh       = true;
+
+// Note type selection
+let noteType = 'note';
+
+// ════════════════════════════════════════════════════════════
+//  SOCKET
+// ════════════════════════════════════════════════════════════
+const socket = io({ transports:['websocket','polling'] });
+socket.on('connect', () => { if(CU) socket.emit('join',CU); });
+socket.on('kicked', ({ reason }) => {
+  if(scannerOn) stopCamera();
+  CU = null; currentSess = null;
+  showView('v-login','back');
+  document.getElementById('inp-p').value = '';
+  // Show error on login screen
+  const err = document.getElementById('lerr');
+  err.textContent = '⚠️ ' + (reason || 'Oturum başka bir cihazdan açıldı.');
+  err.style.display = 'block';
+});
+socket.on('stock_update', d => { stockData=d; renderStock(); updStkBadge(); });
+socket.on('sessions_update', d => { sessionsData=d; renderSessList(); updStkBadge(); });
+socket.on('session_created', s => openSession(s));
+socket.on('session_data', s => { currentSess=s; renderSessView(); });
+socket.on('session_update', s => { if(currentSess&&s.id===currentSess.id){ currentSess=s; renderSessView(); }});
+socket.on('session_sent', ({sessionId,sentBy}) => {
+  if(currentSess&&currentSess.id===sessionId){ showToast(`✅ Stoğa gönderildi (${sentBy})`,'success'); setTimeout(goHome,1600); }
+});
+socket.on('online_count', n => { document.getElementById('oc').textContent=n; document.getElementById('oc2').textContent=n; });
+socket.on('toast', ({type,msg}) => showToast(msg,type));
+socket.on('my_notes', notes => { myNotes=notes; renderNotifPanel(); renderMyNotesList(); });
+socket.on('new_note', note => { myNotes.unshift(note); renderNotifPanel(); renderMyNotesList(); });
+socket.on('all_notes', notes => { allNotes=notes; renderAllNotes(); });
+socket.on('activity_log', log => { allLog=log; renderLog(); });
+socket.on('log_entry', entry => { allLog.unshift(entry); if(allLog.length>200) allLog.pop(); renderLog(); });
+socket.on('session_presence', ({sessionId,users}) => {
+  if(currentSess&&currentSess.id===sessionId) renderPresence(users);
+});
+socket.on('note_sent', () => { showToast('✅ Gönderildi','success'); document.getElementById('note-content').value=''; });
+
+// ════════════════════════════════════════════════════════════
+//  VIEW NAVIGATION
+// ════════════════════════════════════════════════════════════
+function showView(id, dir='forward') {
+  const prev = document.getElementById(CV);
+  const next = document.getElementById(id);
+  if(!next) return;
+  if(prev) { prev.classList.add(dir==='back'?'hidden':'slide-out'); setTimeout(()=>prev.classList.add('hidden'),290); }
+  next.classList.remove('hidden','slide-out');
+  CV = id;
+}
+function goHome() {
+  if(scannerOn) stopCamera();
+  if(currentSess) socket.emit('leave_session', currentSess.id);
+  currentSess = null;
+  showView('v-home','back');
+}
+
+// ════════════════════════════════════════════════════════════
+//  LOGIN / LOGOUT
+// ════════════════════════════════════════════════════════════
+document.getElementById('inp-u').addEventListener('keydown',e=>{ if(e.key==='Enter') document.getElementById('inp-p').focus(); });
+document.getElementById('inp-p').addEventListener('keydown',e=>{ if(e.key==='Enter') doLogin(); });
+
+async function doLogin() {
+  const u = document.getElementById('inp-u').value.trim();
+  const p = document.getElementById('inp-p').value;
+  const err = document.getElementById('lerr');
+  err.style.display='none';
+  if(!u||!p){ err.textContent='Tüm alanları doldurun.'; err.style.display='block'; return; }
+  try {
+    const r = await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:u,password:p})});
+    const d = await r.json();
+    if(d.success){
+      CU = u;
+      document.getElementById('greet-name').textContent = `Merhaba, ${u}! 👋`;
+      const isAdmin = u==='admin';
+      document.getElementById('btn-notif').style.display = 'flex';
+      if(isAdmin){ document.getElementById('btn-admin').style.display='flex'; }
+      socket.emit('join',CU);
+      socket.emit('get_my_notes');
+      showView('v-home');
+      showToast(`Hoş geldin, ${u}! 🎉`,'success');
+    } else {
+      err.textContent=d.message; err.style.display='block';
+    }
+  } catch(e){ err.textContent='Sunucuya bağlanılamadı.'; err.style.display='block'; }
+}
+function doLogout() {
+  if(scannerOn) stopCamera();
+  if(currentSess) socket.emit('leave_session',currentSess.id);
+  CU=null; currentSess=null; myNotes=[]; allNotes=[]; allLog=[];
+  document.getElementById('btn-notif').style.display='none';
+  document.getElementById('btn-admin').style.display='none';
+  showView('v-login','back');
+  document.getElementById('inp-p').value='';
+}
+
+// ════════════════════════════════════════════════════════════
+//  NOTIFICATIONS
+// ════════════════════════════════════════════════════════════
+function renderNotifPanel() {
+  const unread = myNotes.filter(n=>n.status==='unread');
+  const dot = document.getElementById('notif-dot');
+  const panel = document.getElementById('notif-panel');
+  if(unread.length>0){ dot.classList.remove('hidden'); } else { dot.classList.add('hidden'); }
+
+  if(!unread.length){ panel.classList.remove('has-notes'); return; }
+  panel.classList.add('has-notes');
+  document.getElementById('notif-panel-title').textContent = `📩 ${unread.length} yeni bildirim`;
+  const preview = unread.slice(0,2);
+  document.getElementById('notif-preview').innerHTML = preview.map(n=>`
+    <div class="notif-item">
+      <span class="notif-ico">${n.type==='task'?'✅':'📝'}</span>
+      <div class="notif-body">
+        <div class="notif-type ${n.type}">${n.type==='task'?'GÖREV':'NOT'}</div>
+        <div class="notif-content">${esc(n.content)}</div>
+        <div class="notif-meta">📌 ${n.from} · ${n.createdAt}</div>
+        <div class="notif-actions">
+          <button class="btn-notif-action btn-notif-read" onclick="markNote('${n.id}','read')">Okundu İşaretle</button>
+          <button class="btn-notif-action btn-notif-archive" onclick="markNote('${n.id}','archived')">Arşivle</button>
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+function renderMyNotesList() {
+  const el = document.getElementById('my-notes-list');
+  if(!myNotes.length){ el.innerHTML='<div style="text-align:center;padding:20px;color:var(--gray-400)">📭 Bildirim yok</div>'; return; }
+  el.innerHTML = myNotes.map(n=>`
+    <div class="note-item ${n.type} ${n.status==='archived'?'archived':''}">
+      <div class="note-meta">
+        <span>${n.type==='task'?'✅ GÖREV':'📝 NOT'}</span>
+        <span>•</span><span>${n.from}</span>
+        <span>•</span><span>${n.createdAt}</span>
+        ${n.status!=='unread'?`<span>• <b>${n.status==='read'?'Okundu':'Arşivlendi'}</b></span>`:''}
+      </div>
+      <div class="note-content">${esc(n.content)}</div>
+      <div class="note-acts">
+        ${n.status==='unread'?`<button class="btn-nact btn-nread" onclick="markNote('${n.id}','read')">✓ Okundu</button>`:''}
+        ${n.status!=='archived'?`<button class="btn-nact btn-narc" onclick="markNote('${n.id}','archived')">📁 Arşivle</button>`:''}
+      </div>
+    </div>`).join('');
+}
+
+function markNote(id, action) {
+  socket.emit('mark_note',{id,action});
+}
+
+function openNotesModal() {
+  socket.emit('get_my_notes');
+  openOv('m-notes');
+}
+
+// ════════════════════════════════════════════════════════════
+//  SESSIONS LIST
+// ════════════════════════════════════════════════════════════
+function renderSessList() {
+  const el = document.getElementById('sessions-list');
+  if(!sessionsData.length){
+    el.innerHTML=`<div class="no-sess"><span class="ico">📋</span><p>Henüz aktif liste yok.<br>Yeni bir liste oluştur!</p></div>`;
+    return;
+  }
+  el.innerHTML = sessionsData.map(s => {
+    const totalQty = s.items.reduce((t,i)=>t+i.qty,0);
+    const uniqueUsers = [...new Set(s.items.map(i=>i.addedBy).filter(Boolean))];
+    return `
+      <div class="sess-card" onclick="openSessionById('${s.id}')">
+        <div class="sess-card-ico">📋</div>
+        <div class="sess-card-info">
+          <div class="sess-card-name">${esc(s.name)}</div>
+          <div class="sess-card-meta">👤 ${esc(s.creator)} · ${s.updatedAt||''}</div>
+          <div class="sess-card-chips">
+            <span class="chip chip-blue">${s.items.length} ürün</span>
+            <span class="chip chip-green">${totalQty} adet</span>
+            ${uniqueUsers.length>0?`<span class="chip chip-purple">${uniqueUsers.length} kişi</span>`:''}
+          </div>
+        </div>
+        <div class="sess-card-acts" onclick="event.stopPropagation()">
+          <button class="btn-open-sess" onclick="openSessionById('${s.id}')">Aç →</button>
+          <button class="btn-del-sess" onclick="delSession('${s.id}','${escQ(s.name)}')">🗑</button>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function updStkBadge() {
+  document.getElementById('home-stk-badge').textContent = `${stockData.length} ürün`;
+}
+
+function showNewSessModal() {
+  document.getElementById('new-sess-name').value='';
+  openOv('m-new-sess');
+  setTimeout(()=>document.getElementById('new-sess-name').focus(),140);
+}
+document.getElementById('new-sess-name').addEventListener('keydown',e=>{ if(e.key==='Enter') createSession(); });
+function createSession() {
+  const name = document.getElementById('new-sess-name').value.trim();
+  socket.emit('create_session',{name,username:CU});
+  closeOv('m-new-sess');
+}
+function openSessionById(id) {
+  const s = sessionsData.find(s=>s.id===id);
+  if(s) openSession(s); else socket.emit('get_session',id);
+}
+function openSession(sess) {
+  currentSess = sess;
+  showView('v-session');
+  renderSessView();
+  document.getElementById('sess-srch').value='';
+  document.getElementById('clr-srch').style.display='none';
+  socket.emit('join_session', sess.id);
+}
+function delSession(id,name) {
+  if(!confirm(`"${name}" listesi silinsin mi?`)) return;
+  socket.emit('delete_session',{sessionId:id});
+}
+
+// ════════════════════════════════════════════════════════════
+//  SESSION VIEW
+// ════════════════════════════════════════════════════════════
+function renderSessView() {
+  if(!currentSess) return;
+  document.getElementById('sess-title').textContent = currentSess.name;
+  const totalQty = currentSess.items.reduce((t,i)=>t+i.qty,0);
+  const uniqueUsers = [...new Set(currentSess.items.map(i=>i.addedBy).filter(Boolean))];
+  document.getElementById('ss-items').textContent = currentSess.items.length;
+  document.getElementById('ss-total').textContent = totalQty;
+  document.getElementById('ss-users').textContent = uniqueUsers.length||'—';
+  document.getElementById('btn-send').disabled = currentSess.items.length===0;
+  renderSessItems();
+}
+
+function renderSessItems() {
+  if(!currentSess) return;
+  const q = (document.getElementById('sess-srch').value||'').toLowerCase().trim();
+  let items = [...currentSess.items];
+  if(q) items = items.filter(i=>i.barcode.toLowerCase().includes(q)||(i.name||'').toLowerCase().includes(q));
+  // Sort by updatedAt ASC (newest at bottom)
+  items.sort((a,b)=>(a.updatedAt||a.createdAt||'').localeCompare(b.updatedAt||b.createdAt||''));
+
+  const el = document.getElementById('sess-items');
+  if(!items.length){
+    el.innerHTML = q
+      ? `<div class="sess-empty"><span class="ico">🔍</span><p>"${esc(q)}" bulunamadı</p></div>`
+      : `<div class="sess-empty"><span class="ico">📭</span><p>Liste boş.<br>Barkod okutarak ürün ekleyin.</p></div>`;
+    return;
+  }
+  el.innerHTML = items.map(item=>`
+    <div class="si" id="si-${escId(item.barcode)}">
+      <div class="si-left">
+        <div class="si-bc">${esc(item.barcode)}</div>
+        <div class="si-name ${item.name?'':'empty'}" id="sn-${escId(item.barcode)}" onclick="editSiName('${escQ(item.barcode)}')">
+          ${item.name?esc(item.name):'Ad eklemek için tıklayın…'}
+        </div>
+        <div class="si-meta">
+          <span class="by">${esc(item.addedBy||'')}</span>
+          ${item.updatedAt?`<span>·</span><span>${item.updatedAt}</span>`:''}
+        </div>
+      </div>
+      <div class="si-right">
+        <div>
+          <div class="si-qty" id="sq-${escId(item.barcode)}" onclick="editSiQty('${escQ(item.barcode)}')">
+            ${item.qty}
+          </div>
+          <div class="si-qty-lbl">adet</div>
+        </div>
+        <button class="btn-idel" onclick="delSiItem('${escQ(item.barcode)}')">🗑</button>
+      </div>
+    </div>`).join('');
+
+  // Auto-scroll to bottom to show most recent
+  if(!q) { el.scrollTop = el.scrollHeight; }
+}
+
+function onSessSearch() {
+  const v = document.getElementById('sess-srch').value;
+  document.getElementById('clr-srch').style.display = v?'block':'none';
+  renderSessItems();
+  if(v && currentSess) {
+    const exact = currentSess.items.find(i=>
+      i.barcode.toLowerCase()===v.toLowerCase()||(i.name||'').toLowerCase()===v.toLowerCase()
+    );
+    if(exact) {
+      const el = document.getElementById('si-'+escId(exact.barcode));
+      if(el){ el.classList.add('hl'); el.scrollIntoView({behavior:'smooth',block:'center'}); setTimeout(()=>el.classList.remove('hl'),2500); }
+    }
+  }
+}
+function clearSessSearch() {
+  document.getElementById('sess-srch').value='';
+  document.getElementById('clr-srch').style.display='none';
+  renderSessItems();
+}
+
+function renderPresence(users) {
+  const el = document.getElementById('presence-users');
+  el.innerHTML = users.map(u=>`<span class="presence-user">${esc(u)}</span>`).join('');
+}
+
+function startRename() {
+  if(!currentSess) return;
+  const el = document.getElementById('sess-title');
+  const inp = document.createElement('input');
+  inp.value = currentSess.name;
+  el.innerHTML=''; el.appendChild(inp);
+  inp.focus(); inp.select();
+  const done = ()=>{
+    const n = inp.value.trim()||currentSess.name;
+    if(n!==currentSess.name) socket.emit('rename_session',{id:currentSess.id,name:n});
+    el.innerHTML=''; el.textContent=n;
+  };
+  inp.onblur=done;
+  inp.onkeydown=e=>{ if(e.key==='Enter') inp.blur(); if(e.key==='Escape'){inp.value=currentSess.name;inp.blur();} };
+}
+
+function editSiName(bc) {
+  const item = currentSess.items.find(i=>i.barcode===bc);
+  const el   = document.getElementById('sn-'+escId(bc));
+  if(!el||!item) return;
+  const inp = document.createElement('input');
+  inp.className='si-name-inp'; inp.value=item.name||''; inp.placeholder='Ürün adı…';
+  inp.onclick=e=>e.stopPropagation();
+  inp.onblur=()=>{ socket.emit('session_edit_item',{sessionId:currentSess.id,barcode:bc,name:inp.value.trim()}); renderSessItems(); };
+  inp.onkeydown=e=>{ if(e.key==='Enter') inp.blur(); if(e.key==='Escape') renderSessItems(); };
+  el.parentNode.replaceChild(inp,el); inp.focus(); inp.select();
+}
+function editSiQty(bc) {
+  const item = currentSess.items.find(i=>i.barcode===bc);
+  const el   = document.getElementById('sq-'+escId(bc));
+  if(!el||!item) return;
+  const inp = document.createElement('input');
+  inp.className='si-qty-inp'; inp.type='number'; inp.min='0'; inp.value=item.qty;
+  inp.onclick=e=>e.stopPropagation();
+  inp.onblur=()=>{ socket.emit('session_edit_item',{sessionId:currentSess.id,barcode:bc,qty:inp.value}); renderSessItems(); };
+  inp.onkeydown=e=>{ if(e.key==='Enter') inp.blur(); };
+  el.parentNode.replaceChild(inp,el); inp.focus(); inp.select();
+}
+function delSiItem(bc) {
+  const item = currentSess.items.find(i=>i.barcode===bc);
+  if(!confirm(`"${item?.name||bc}" silinsin mi?`)) return;
+  socket.emit('session_delete_item',{sessionId:currentSess.id,barcode:bc});
+}
+function sendToStock() {
+  if(!currentSess||!currentSess.items.length) return;
+  const total = currentSess.items.reduce((t,i)=>t+i.qty,0);
+  if(!confirm(`"${currentSess.name}"\n${currentSess.items.length} ürün · ${total} adet\nStoğa gönderilsin mi?`)) return;
+  socket.emit('send_session_to_stock',{sessionId:currentSess.id,username:CU});
+}
+function exportSessExcel() {
+  if(!currentSess) return;
+  window.location.href=`/api/export/session/${currentSess.id}`;
+}
+
+
+// ════════════════════════════════════════════════════════════
+//  CAMERA — Tek stream yaklaşımı
+//
+//  1. getUserMedia → stream açık kalır, video elementine bağlanır
+//  2. ZXing aynı video elementinden decode eder (decodeFromVideoElement)
+//  3. Görüntü ve tarama AYNI stream → kamera uyuşmazlığı imkânsız
+// ════════════════════════════════════════════════════════════
+let camStream    = null;
+let zxReader     = null;
+let scannerOn    = false;
+let preferredCam = localStorage.getItem('preferred_cam') || 'environment';
+
+function getZxReader() {
+  if (zxReader) return zxReader;
+  const hints = new Map();
+  hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [
+    ZXing.BarcodeFormat.EAN_13, ZXing.BarcodeFormat.EAN_8,
+    ZXing.BarcodeFormat.CODE_128, ZXing.BarcodeFormat.CODE_39,
+    ZXing.BarcodeFormat.UPC_A, ZXing.BarcodeFormat.UPC_E,
+    ZXing.BarcodeFormat.ITF, ZXing.BarcodeFormat.QR_CODE,
+    ZXing.BarcodeFormat.DATA_MATRIX,
+  ]);
+  hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+  zxReader = new ZXing.BrowserMultiFormatReader(hints);
+  return zxReader;
+}
+
+function openCamera() {
+  if (!currentSess) return;
+  document.getElementById('cam-title').textContent = currentSess.name;
+  document.getElementById('cam-sub').textContent   = currentSess.items.length + ' ürün · Barkodu çerçeveye getirin';
+  document.getElementById('modal-cam').classList.add('open');
+  document.getElementById('cam-ph').style.display = 'flex';
+  closeQtySheet(false);
+  setTimeout(() => startCamera(), 250);
+}
+
+function closeCamera() {
+  stopCamera();
+  closeQtySheet(false);
+  document.getElementById('modal-cam').classList.remove('open');
+}
+
+async function startCamera() {
+  const ph      = document.getElementById('cam-ph');
+  const videoEl = document.getElementById('cam-video');
+  ph.style.display = 'none';
+
+  const facing = (preferredCam === 'user') ? 'user' : 'environment';
+
+  // 1. getUserMedia — stream açık kalıyor, kapatmıyoruz
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 } },
+      audio: false
+    });
+  } catch(err) {
+    ph.style.display = 'flex';
+    ph.querySelector('p').innerHTML =
+      (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')
+        ? '📵 Kamera izni verilmedi.<br><br><small>📱 iPhone: Ayarlar › Safari › Kamera › İzin Ver<br>🤖 Android: Adres çubuğu › 🔒 › İzin Ver</small>'
+        : '⚠️ Kamera açılamadı: ' + (err.name||err.message);
+    showToast('Kamera izni gerekli', 'error');
+    return;
+  }
+
+  // 2. Aynı stream'i video elementine bağla
+  videoEl.srcObject = camStream;
+  videoEl.setAttribute('playsinline', '');
+  videoEl.muted = true;
+  try { await videoEl.play(); } catch(e) {}
+
+  // 3. Autofocus (best-effort)
+  try {
+    const t = camStream.getVideoTracks()[0];
+    if (t && t.applyConstraints)
+      await t.applyConstraints({ advanced: [{ focusMode: 'continuous' }] });
+  } catch(e) {}
+
+  // 4. ZXing aynı video elementinden decode eder — başka stream açmaz
+  scannerOn = true;
+  try {
+    await getZxReader().decodeFromVideoElement(videoEl, (result, err) => {
+      if (result) onScanSuccess(result.getText());
+    });
+  } catch(e) {
+    // decodeFromVideoElement bazı tarayıcılarda promise reject edebilir, normal
+  }
+
+  console.log('Kamera başladı — facing:', facing);
+}
+
+function stopCamera() {
+  try { getZxReader().reset(); } catch(e) {}
+  if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
+  const v = document.getElementById('cam-video');
+  if (v) { try { v.pause(); } catch(e){} v.srcObject = null; }
+  scannerOn = false;
+}
+
+function openCamSelector()  { renderCamOpts(); document.getElementById('cam-selector').classList.add('open'); }
+function closeCamSelector() { document.getElementById('cam-selector').classList.remove('open'); }
+
+function renderCamOpts() {
+  const opts = [
+    { id:'environment', icon:'📷', label:'Arka Kamera', sub:'Ana kamera — önerilir' },
+    { id:'user',        icon:'🤳', label:'Ön Kamera',   sub:'Selfie kamerası' }
+  ];
+  document.getElementById('cam-opts').innerHTML = opts.map(o => `
+    <button class="cam-opt ${preferredCam===o.id?'selected':''}" onclick="selectCamera('${o.id}')">
+      ${o.icon} ${o.label}<div class="cam-opt-label">${o.sub}</div>
+    </button>`).join('');
+}
+
+function selectCamera(id) {
+  preferredCam = id;
+  localStorage.setItem('preferred_cam', id);
+  closeCamSelector(); stopCamera(); closeQtySheet(false);
+  showToast(id==='user' ? '🤳 Ön kamera' : '📷 Arka kamera', 'info');
+  setTimeout(() => startCamera(), 400);
+}
+
+
+
+let lastBC=''; let lastBCt=0;
+function onScanSuccess(barcode) {
+  const now = Date.now();
+  if(barcode===lastBC && now-lastBCt<2500) return;
+  lastBC=barcode; lastBCt=now;
+  beep(); vibrate();
+  pendingBC = barcode;
+  openQtySheet(barcode);
+}
+
+// ════════════════════════════════════════════════════════════
+//  QTY SHEET
+// ════════════════════════════════════════════════════════════
+function openQtySheet(bc) {
+  qtyVal='1'; qtyFresh=true; updQtyDisp();
+  document.getElementById('qty-bc').textContent = bc;
+  const existing = currentSess&&currentSess.items.find(i=>i.barcode===bc);
+  const notice = document.getElementById('qty-notice');
+  if(existing){ notice.textContent=`Bu ürün listede zaten ${existing.qty} adet var`; notice.className='qty-notice exists'; }
+  else { notice.textContent='✨ Yeni ürün'; notice.className='qty-notice new'; }
+  const nameInp = document.getElementById('qty-name');
+  const nameS = existing?.name;
+  const nameD = stockData.find(i=>i.barcode===bc)?.name;
+  nameInp.value = nameS||nameD||'';
+  document.getElementById('qty-sheet').classList.add('open');
+}
+function closeQtySheet(resume=true) {
+  document.getElementById('qty-sheet').classList.remove('open');
+  pendingBC=null;
+  if(currentSess&&resume){
+    const n=currentSess.items.length;
+    document.getElementById('cam-sub').textContent=`${n} ürün · Sonraki barkodu okutun`;
+  }
+}
+function npD(d) {
+  if(qtyFresh){ qtyVal=d; qtyFresh=false; } else { if(qtyVal.length>=5) return; qtyVal+=d; }
+  updQtyDisp(); flashQtyDisp();
+}
+function npBack() {
+  if(qtyVal.length<=1){ qtyVal='1'; qtyFresh=true; } else qtyVal=qtyVal.slice(0,-1);
+  updQtyDisp();
+}
+function updQtyDisp() { document.getElementById('qty-disp').textContent=qtyVal; }
+function flashQtyDisp() {
+  const el=document.getElementById('qty-disp');
+  el.classList.add('flash'); setTimeout(()=>el.classList.remove('flash'),80);
+}
+function confirmScan() {
+  if(!pendingBC||!currentSess) return;
+  const qty = Math.max(1,parseInt(qtyVal)||1);
+  const name = document.getElementById('qty-name').value.trim();
+  socket.emit('session_add_item',{sessionId:currentSess.id,barcode:pendingBC,qty,productName:name,username:CU});
+  showToast(`✅ ×${qty} eklendi`,'success');
+  closeQtySheet(true);
+}
+
+// ════════════════════════════════════════════════════════════
+//  MANUAL ADD
+// ════════════════════════════════════════════════════════════
+function showManualModal() {
+  document.getElementById('mn-bc').value='';
+  document.getElementById('mn-name').value='';
+  document.getElementById('mn-qty').value='1';
+  openOv('m-manual');
+  setTimeout(()=>document.getElementById('mn-bc').focus(),140);
+}
+function closeManualModal(e) { if(e&&e.target!==document.getElementById('m-manual')) return; closeOv('m-manual'); }
+function mnQty(d){ const el=document.getElementById('mn-qty'); el.value=Math.max(1,(parseInt(el.value)||1)+d); }
+function doManual() {
+  const bc = document.getElementById('mn-bc').value.trim();
+  const name = document.getElementById('mn-name').value.trim();
+  const qty = parseInt(document.getElementById('mn-qty').value)||1;
+  if(!bc){ showToast('Barkod boş olamaz','error'); return; }
+  if(!currentSess) return;
+  socket.emit('session_add_item',{sessionId:currentSess.id,barcode:bc,qty,productName:name,username:CU});
+  showToast(`✅ ${bc} × ${qty} eklendi`,'success');
+  closeOv('m-manual');
+}
+document.getElementById('mn-bc').addEventListener('keydown',e=>{ if(e.key==='Enter') document.getElementById('mn-name').focus(); });
+document.getElementById('mn-name').addEventListener('keydown',e=>{ if(e.key==='Enter') doManual(); });
+
+// ════════════════════════════════════════════════════════════
+//  STOCK VIEW
+// ════════════════════════════════════════════════════════════
+function renderStock() {
+  const q=(document.getElementById('stk-srch').value||'').toLowerCase().trim();
+  let items=[...stockData];
+  if(q) items=items.filter(i=>i.barcode.toLowerCase().includes(q)||(i.name||'').toLowerCase().includes(q));
+  if(sortMode===0) items.sort((a,b)=>a.barcode.localeCompare(b.barcode));
+  else if(sortMode===1) items.sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+  else items.sort((a,b)=>b.count-a.count);
+  document.getElementById('st-n').textContent=stockData.length;
+  document.getElementById('st-t').textContent=stockData.reduce((s,i)=>s+i.count,0);
+  const el=document.getElementById('stk-list');
+  if(!items.length){ el.innerHTML=`<div class="stock-empty"><span style="font-size:38px">📦</span><p>${q?'"'+esc(q)+'" bulunamadı':'Stok boş'}</p></div>`; return; }
+  el.innerHTML=items.map(item=>`
+    <div class="sti">
+      <div class="sti-left">
+        <div class="sti-bc">${esc(item.barcode)}</div>
+        <div class="sti-name ${item.name?'':'empty'}" id="stname-${escId(item.barcode)}" onclick="editStkName('${escQ(item.barcode)}')">
+          ${item.name?esc(item.name):'Ad eklemek için tıklayın…'}
+        </div>
+        <div class="sti-meta">${esc(item.updatedBy||'')} · ${item.lastUpdated||''}</div>
+      </div>
+      <div class="sti-right">
+        <div>
+          <div class="sti-cnt" id="stcnt-${escId(item.barcode)}" onclick="editStkCount('${escQ(item.barcode)}')">${item.count}</div>
+          <div class="sti-cnt-lbl">adet</div>
+        </div>
+        <button class="btn-sdel" onclick="delStkItem('${escQ(item.barcode)}')">🗑</button>
+      </div>
+    </div>`).join('');
+}
+function cycleSort(){ sortMode=(sortMode+1)%sortLabels.length; document.getElementById('sort-lbl').textContent=sortLabels[sortMode]; renderStock(); }
+function editStkName(bc){
+  const item=stockData.find(i=>i.barcode===bc); const el=document.getElementById('stname-'+escId(bc));
+  if(!el||!item) return;
+  const inp=document.createElement('input'); inp.className='sti-name-inp'; inp.value=item.name||''; inp.placeholder='Ürün adı…';
+  inp.onclick=e=>e.stopPropagation();
+  inp.onblur=()=>{ socket.emit('edit_stock_item',{barcode:bc,name:inp.value.trim()}); renderStock(); };
+  inp.onkeydown=e=>{ if(e.key==='Enter') inp.blur(); if(e.key==='Escape') renderStock(); };
+  el.parentNode.replaceChild(inp,el); inp.focus(); inp.select();
+}
+function editStkCount(bc){
+  const item=stockData.find(i=>i.barcode===bc); const el=document.getElementById('stcnt-'+escId(bc));
+  if(!el||!item) return;
+  const inp=document.createElement('input'); inp.className='sti-cnt-inp'; inp.type='number'; inp.min='0'; inp.value=item.count;
+  inp.onclick=e=>e.stopPropagation();
+  inp.onblur=()=>{ socket.emit('edit_stock_item',{barcode:bc,count:inp.value}); renderStock(); };
+  inp.onkeydown=e=>{ if(e.key==='Enter') inp.blur(); };
+  el.parentNode.replaceChild(inp,el); inp.focus(); inp.select();
+}
+function delStkItem(bc){ const item=stockData.find(i=>i.barcode===bc); if(!confirm(`"${item?.name||bc}" silinsin mi?`)) return; socket.emit('delete_stock_item',{barcode:bc}); }
+function clearStock(){ if(!stockData.length){showToast('Stok zaten boş','info');return;} if(!confirm('Tüm stok silinsin mi?')) return; socket.emit('clear_stock',{username:CU}); }
+function exportStockExcel(){ if(!stockData.length){showToast('Stok boş','error');return;} window.location.href='/api/export/stock'; }
+
+// ════════════════════════════════════════════════════════════
+//  ADMIN
+// ════════════════════════════════════════════════════════════
+function openAdminPanel() { openOv('m-admin'); }
+
+// Users
+async function openUsersModal() { closeOv('m-admin'); openOv('m-users'); await loadUsers(); }
+async function loadUsers() {
+  const r=await fetch(`/api/users?user=${CU}`); const users=await r.json();
+  document.getElementById('ulist').innerHTML=users.map(u=>`
+    <div class="user-row"><span style="font-size:18px">👤</span><span class="user-row-name">${esc(u)}</span>
+    <span class="user-row-tag">${u==='admin'?'Yönetici':'Kullanıcı'}</span>
+    ${u!=='admin'?`<button class="btn-du" onclick="delUser('${esc(u)}')">🗑</button>`:''}</div>`).join('');
+  // Also populate note-to select
+  const sel=document.getElementById('note-to');
+  sel.innerHTML='<option value="">Kullanıcı seç…</option>'+
+    users.filter(u=>u!=='admin').map(u=>`<option value="${esc(u)}">${esc(u)}</option>`).join('');
+}
+async function addUser() {
+  const u=document.getElementById('nu').value.trim(), p=document.getElementById('np2').value;
+  if(!u||!p){showToast('Tüm alanları doldurun','error');return;}
+  if(p.length<4){showToast('Şifre en az 4 karakter','error');return;}
+  const r=await fetch('/api/users',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({adminUser:CU,username:u,password:p})});
+  const d=await r.json();
+  if(d.success){showToast(`✅ ${u} eklendi`,'success');document.getElementById('nu').value='';document.getElementById('np2').value='';await loadUsers();}
+  else showToast(d.message||'Hata','error');
+}
+async function delUser(u){ if(!confirm(`${u} silinsin mi?`)) return; const r=await fetch(`/api/users/${u}`,{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({adminUser:CU})}); const d=await r.json(); if(d.success){showToast(`🗑 ${u} silindi`,'info');await loadUsers();}  }
+
+// Notes admin
+async function openAdminNotes() {
+  closeOv('m-admin');
+  await loadUsers();
+  socket.emit('get_all_notes');
+  openOv('m-admin-notes');
+  switchNoteTab('send');
+}
+function setNoteType(t) {
+  noteType=t;
+  document.getElementById('ntype-note').className='note-type-btn '+(t==='note'?'active ':'')+'note';
+  document.getElementById('ntype-task').className='note-type-btn '+(t==='task'?'active ':'')+'task';
+}
+function switchNoteTab(tab) {
+  document.querySelectorAll('#m-admin-notes .tab-btn').forEach((b,i)=>{ b.classList.toggle('active',i===(tab==='send'?0:1)); });
+  document.getElementById('tab-send').classList.toggle('active',tab==='send');
+  document.getElementById('tab-all').classList.toggle('active',tab==='all');
+  if(tab==='all') socket.emit('get_all_notes');
+}
+function sendNote() {
+  const to=document.getElementById('note-to').value;
+  const content=document.getElementById('note-content').value.trim();
+  if(!to){showToast('Alıcı seçin','error');return;}
+  if(!content){showToast('İçerik boş olamaz','error');return;}
+  socket.emit('create_note',{to,type:noteType,content});
+}
+function renderAllNotes() {
+  const el=document.getElementById('all-notes-list');
+  if(!allNotes.length){el.innerHTML='<div style="text-align:center;padding:20px;color:var(--gray-400)">Henüz gönderilmiş not yok</div>';return;}
+  el.innerHTML=allNotes.map(n=>`
+    <div class="note-item ${n.type}">
+      <div class="note-meta">
+        <span>→ ${esc(n.to)}</span><span>·</span>
+        <span>${n.type==='task'?'✅ Görev':'📝 Not'}</span><span>·</span>
+        <span>${n.createdAt}</span><span>·</span>
+        <span style="font-weight:700">${n.status==='unread'?'📬 Okunmadı':n.status==='read'?'📭 Okundu':'📁 Arşiv'}</span>
+      </div>
+      <div class="note-content">${esc(n.content)}</div>
+      <div class="note-acts"><button class="btn-nact btn-ndel" onclick="adminDelNote('${n.id}')">🗑 Sil</button></div>
+    </div>`).join('');
+}
+function adminDelNote(id){ if(!confirm('Bu not silinsin mi?')) return; socket.emit('delete_note',{id}); }
+
+// Log
+function openLogModal() {
+  closeOv('m-admin');
+  socket.emit('get_log');
+  openOv('m-log');
+  document.getElementById('log-srch').value='';
+}
+function renderLog() {
+  filterLog();
+}
+function filterLog() {
+  const q=(document.getElementById('log-srch').value||'').toLowerCase();
+  const items = q ? allLog.filter(e=>e.user.toLowerCase().includes(q)||e.action.toLowerCase().includes(q)||(e.detail||'').toLowerCase().includes(q)) : allLog;
+  const el=document.getElementById('log-list');
+  if(!items.length){el.innerHTML=`<div class="log-empty">${q?'Sonuç bulunamadı':'Log boş'}</div>`;return;}
+  el.innerHTML=items.map(e=>`
+    <div class="log-item">
+      <span class="log-user">${esc(e.user)}</span>
+      <div class="log-body">
+        <div class="log-action">${esc(e.action)}</div>
+        ${e.detail?`<div class="log-detail">${esc(e.detail)}</div>`:''}
+      </div>
+      <span class="log-time">${(e.timestamp||'').split(' ')[1]||e.timestamp||''}</span>
+    </div>`).join('');
+}
+
+// ════════════════════════════════════════════════════════════
+//  MODAL HELPERS
+// ════════════════════════════════════════════════════════════
+function openOv(id){ document.getElementById(id).classList.add('open'); }
+function closeOv(id,e){ if(e&&e.target!==document.getElementById(id)) return; document.getElementById(id).classList.remove('open'); }
+
+// ════════════════════════════════════════════════════════════
+//  TOAST
+// ════════════════════════════════════════════════════════════
+function showToast(msg,type='info') {
+  const el=document.createElement('div');
+  el.className=`toast ${type}`; el.textContent=msg; el.onclick=()=>el.remove();
+  document.getElementById('toasts').appendChild(el);
+  setTimeout(()=>{ el.style.opacity='0'; el.style.transition='opacity .3s'; setTimeout(()=>el.remove(),320); },3500);
+}
+
+// ════════════════════════════════════════════════════════════
+//  AUDIO / HAPTIC
+// ════════════════════════════════════════════════════════════
+let actx=null;
+function beep(){
+  try{
+    if(!actx) actx=new(window.AudioContext||window.webkitAudioContext)();
+    const o=actx.createOscillator(),g=actx.createGain();
+    o.connect(g);g.connect(actx.destination);o.frequency.value=880;
+    g.gain.setValueAtTime(.4,actx.currentTime);g.gain.exponentialRampToValueAtTime(.001,actx.currentTime+.12);
+    o.start();o.stop(actx.currentTime+.12);
+  }catch(e){}
+}
+function vibrate(){ try{navigator.vibrate&&navigator.vibrate([40]);}catch(e){} }
+
+// ════════════════════════════════════════════════════════════
+//  UTILS
+// ════════════════════════════════════════════════════════════
+function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function escQ(s){ return String(s||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'"); }
+function escId(s){ return String(s||'').replace(/[^a-zA-Z0-9]/g,'_'); }
+</script>
+</body>
+</html>

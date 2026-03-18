@@ -1,0 +1,84 @@
+{
+  "mmvf4x3rrbeb73": {
+    "id": "mmvf4x3rrbeb73",
+    "name": "a",
+    "creator": "admin",
+    "items": [
+      {
+        "barcode": "8681630703749",
+        "name": "",
+        "qty": 3,
+        "addedBy": "admin",
+        "updatedAt": "18.03.2026 05:40:42",
+        "createdAt": "18.03.2026 05:30:33"
+      },
+      {
+        "barcode": "05771110",
+        "name": "",
+        "qty": 1,
+        "addedBy": "admin",
+        "updatedAt": "19.03.2026 00:01:55",
+        "createdAt": "19.03.2026 00:01:55"
+      },
+      {
+        "barcode": "34830352",
+        "name": "",
+        "qty": 1,
+        "addedBy": "admin",
+        "updatedAt": "19.03.2026 00:02:08",
+        "createdAt": "19.03.2026 00:02:08"
+      },
+      {
+        "barcode": "8683140914059",
+        "name": "",
+        "qty": 1,
+        "addedBy": "admin",
+        "updatedAt": "19.03.2026 00:02:34",
+        "createdAt": "19.03.2026 00:02:34"
+      },
+      {
+        "barcode": "1141864786590",
+        "name": "",
+        "qty": 1,
+        "addedBy": "admin",
+        "updatedAt": "19.03.2026 00:02:44",
+        "createdAt": "19.03.2026 00:02:44"
+      },
+      {
+        "barcode": "8691681460102",
+        "name": "",
+        "qty": 1,
+        "addedBy": "admin",
+        "updatedAt": "19.03.2026 00:02:52",
+        "createdAt": "19.03.2026 00:02:52"
+      },
+      {
+        "barcode": "01642902",
+        "name": "",
+        "qty": 1,
+        "addedBy": "admin",
+        "updatedAt": "19.03.2026 00:03:10",
+        "createdAt": "19.03.2026 00:03:10"
+      },
+      {
+        "barcode": "9822117110127",
+        "name": "",
+        "qty": 1,
+        "addedBy": "admin",
+        "updatedAt": "19.03.2026 00:06:44",
+        "createdAt": "19.03.2026 00:06:44"
+      },
+      {
+        "barcode": "1682112150027",
+        "name": "",
+        "qty": 1,
+        "addedBy": "admin",
+        "updatedAt": "19.03.2026 00:06:51",
+        "createdAt": "19.03.2026 00:06:51"
+      }
+    ],
+    "status": "active",
+    "createdAt": "18.03.2026 05:24:56",
+    "updatedAt": "19.03.2026 00:06:51"
+  }
+}
